@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2b8fd6">
+<style>
+:root{--bg:#f2f8fc;--card:#fff;--ink:#12324a;--mute:#6b8599;--blue:#2b8fd6;--blue2:#bfe1f7;--line:#e1edf5}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:920px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 16px;display:flex;justify-content:space-between;align-items:center}
+h1 small{font-size:13px;color:var(--mute);font-weight:400}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2,dialog h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 12px}
+.ring{position:relative;width:200px;height:200px;margin:0 auto}
+.ring svg{transform:rotate(-90deg)}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:34px}.ring span{color:var(--mute);font-size:13px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.add{flex:1;min-width:100px;border:2px solid var(--blue2);background:#f7fbfe;border-radius:16px;padding:12px 8px;cursor:pointer;color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;transition:.15s}
+.add:hover{border-color:var(--blue);transform:translateY(-2px)}
+.add:active{transform:scale(.96)}
+.add b{font-size:18px}
+.custom{display:flex;gap:8px;margin-top:14px}
+input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:10px;min-width:0;flex:1}
+.go{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:9px 16px;font:inherit;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{font-size:20px;display:block}.stat span{font-size:12px;color:var(--mute)}
+.bars{display:flex;align-items:flex-end;gap:8px;height:150px;position:relative}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mute)}
+.bar i{display:block;width:100%;background:var(--blue2);border-radius:6px 6px 0 0;min-height:2px}
+.bar.hit i{background:var(--blue)}.bar.today b{color:var(--ink)}
+.goalline{position:absolute;left:0;right:0;border-top:1.5px dashed #e0a030;pointer-events:none}
+ul{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+li button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px}
+.empty{color:var(--mute);font-size:14px}
+.row{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:12px;color:var(--mute)}
+.row input{max-width:100px;flex:none}
+.span2{grid-column:1/-1}
+.rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;font-size:14px;color:var(--mute)}
+.rg label{display:flex;flex-direction:column;gap:4px}.rg input,.rg select{max-width:none;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
+.sw{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-bottom:12px}.sw input{flex:none;width:18px;height:18px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;display:flex;gap:12px;align-items:center;transition:.3s;z-index:9;box-shadow:0 6px 24px #0004;max-width:92vw;flex-wrap:wrap}
+#toast.show{transform:translate(-50%,0)}#toast button{border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+#toast .y{background:var(--blue);color:#fff}#toast .n{background:#ffffff26;color:#fff}
+.gear{border:0;background:none;font-size:22px;cursor:pointer;padding:4px 8px;border-radius:10px}.gear:hover{background:#e1edf5}
+dialog{border:0;border-radius:18px;padding:20px;width:min(560px,94vw);box-shadow:0 12px 48px #0005;color:var(--ink)}
+dialog::backdrop{background:#12324a66}
+.dh{display:flex;justify-content:space-between;align-items:center;font-size:18px;margin-bottom:14px}.x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--mute)}
+.hint{font-size:12px;color:var(--mute);margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h1><span>💧 Water Tracker <small id="date"></small></span><button class="gear" id="gear" type="button" aria-label="Settings" title="Settings">⚙️</button></h1>
+<div class="stats">
+  <div class="stat"><b id="sStreak">0</b><span>day streak</span></div>
+  <div class="stat"><b id="sAvg">0 ml</b><span>7-day average</span></div>
+  <div class="stat"><b id="sTotal">0 L</b><span>all-time total</span></div>
+</div>
+<div class="grid">
+  <div class="card">
+    <h2>Today</h2>
+    <div class="ring">
+      <svg width="200" height="200" viewBox="0 0 200 200"><circle cx="100" cy="100" r="85" fill="none" stroke="#e6f1f9" stroke-width="18"/><circle id="arc" cx="100" cy="100" r="85" fill="none" stroke="#2b8fd6" stroke-width="18" stroke-linecap="round" stroke-dasharray="534" stroke-dashoffset="534" style="transition:stroke-dashoffset .5s"/></svg>
+      <div class="c"><b id="today">0</b><span id="goalTxt">of 2400 ml</span></div>
+    </div>
+    <div class="row">Daily goal (ml) <input id="goal" type="number" min="250" step="50"></div>
+  </div>
+  <div class="card">
+    <h2>Add a drink</h2>
+    <div class="btns">
+      <button class="add" data-ml="100">
+        <svg width="46" height="56" viewBox="0 0 46 56"><path d="M8 8h30l-3 40a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4z" fill="#eaf5fc" stroke="#2b8fd6" stroke-width="2.5" stroke-linejoin="round"/><path d="M10 38h26l-1 10a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4z" fill="#2b8fd6" opacity=".8"/></svg>
+        <b>100 ml</b><small>small glass</small></button>
+      <button class="add" data-ml="250">
+        <svg width="64" height="56" viewBox="0 0 64 56"><path d="M8 10h38v26a14 14 0 0 1-14 14h-10a14 14 0 0 1-14-14z" fill="#eaf5fc" stroke="#2b8fd6" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 24h38v12a14 14 0 0 1-14 14h-10a14 14 0 0 1-14-14z" fill="#2b8fd6" opacity=".8"/><path d="M46 17h5a7 7 0 0 1 0 15h-6" fill="none" stroke="#2b8fd6" stroke-width="2.5" stroke-linecap="round"/><path d="M18 3q3 3 0 6M27 3q3 3 0 6" fill="none" stroke="#9cc9e8" stroke-width="2" stroke-linecap="round"/></svg>
+        <b>250 ml</b><small>cup</small></button>
+      <button class="add" data-ml="450">
+        <svg width="40" height="56" viewBox="0 0 40 56"><rect x="15" y="2" width="10" height="6" rx="2" fill="#2b8fd6"/><path d="M16 8h8v5c0 3 8 5 8 11v26a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V24c0-6 8-8 8-11z" fill="#eaf5fc" stroke="#2b8fd6" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 32h24v18a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z" fill="#2b8fd6" opacity=".8"/></svg>
+        <b>450 ml</b><small>bottle</small></button>
+    </div>
+    <form class="custom" id="cf"><input id="cv" type="number" min="1" max="3000" placeholder="Custom ml"><button class="go">Add</button></form>
+    <h2 style="margin-top:18px">Today's log</h2>
+    <ul id="log"></ul>
+  </div>
+  <div class="card span2">
+    <h2>Last 7 days</h2>
+    <div class="bars" id="bars"></div>
+  </div>
+</div>
+<dialog id="dlg">
+  <div class="dh"><b>Settings</b><button class="x" id="dClose" type="button" aria-label="Close">✕</button></div>
+  <h2>Reminders</h2>
+    <label class="sw"><input type="checkbox" id="rOn"> Remind me to drink water</label>
+    <div class="rg">
+      <label>Every<select id="rEvery"><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">2 hours</option></select></label>
+      <label>Starts in the morning<input type="time" id="rStart"></label>
+      <label>Stops at night<input type="time" id="rEnd"></label>
+      <label>Break from<input type="time" id="rBs"></label>
+      <label>Break until<input type="time" id="rBe"></label>
+    </div>
+    <label class="sw" style="margin-top:12px"><input type="checkbox" id="rBrk"> No reminders during the break</label>
+    <button class="go" id="rPerm" type="button">Enable browser alerts</button> <button class="go" id="rTest" type="button" style="background:#6b8599">Test reminder</button>
+    <div class="hint">Reminders work only while this page is open in a tab. The timer restarts each time you log a drink.</div>
+
+  <h2 style="margin-top:22px">Your data</h2>
+  <button class="go" id="bExp" type="button">Export data</button>
+  <button class="go" id="bImp" type="button" style="background:#6b8599">Import data</button>
+  <input type="file" id="fImp" accept=".json,application/json" hidden>
+  <div class="hint" id="dMsg">Export saves a .json file. Import merges it into this device: new drinks are added, and the goal and reminder settings come from the file.</div>
+</dialog>
+<div id="toast"><span>💧 Time to drink water!</span><button class="y" id="t100">+100 ml</button><button class="y" id="t250">+250 ml</button><button class="y" id="t450">+450 ml</button><button class="n" id="tx">Dismiss</button></div>
+</main>
+<script>
+const KEY='waterTracker.v1';
+let S={goal:2400,log:[]};
+try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&Array.isArray(r.log))S=r}catch(e){}
+if(!S.goalSet&&S.goal===2000)S.goal=2400;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+S.rem=Object.assign({on:false,every:30,start:'08:00',end:'22:00',brk:true,bs:'12:00',be:'13:00'},S.rem);
+const $=id=>document.getElementById(id);
+let last=Date.now();
+const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const totals=()=>{const t={};S.log.forEach(e=>t[e.d]=(t[e.d]||0)+e.ml);return t};
+function add(ml){ml=Math.round(ml);if(!(ml>0))return;last=Date.now();const n=new Date();S.log.push({id:Date.now()+Math.random(),d:dk(n),t:n.toTimeString().slice(0,5),ml});save();render()}
+function render(){
+  const T=totals(),now=new Date(),tk=dk(now),tod=T[tk]||0;
+  $('date').textContent=now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  $('today').textContent=tod+' ml';$('goalTxt').textContent=Math.round(tod/S.goal*100)+'% of '+S.goal+' ml';
+  $('arc').style.strokeDashoffset=534*(1-Math.min(1,tod/S.goal));
+  $('goal').value=S.goal;
+  const days=[...Array(7)].map((_,i)=>{const d=new Date(now);d.setDate(d.getDate()-(6-i));return{d,k:dk(d),v:T[dk(d)]||0}});
+  const max=Math.max(S.goal,...days.map(x=>x.v))*1.1;
+  $('bars').innerHTML=days.map(x=>`<div class="bar ${x.v>=S.goal?'hit':''} ${x.k===tk?'today':''}"><b>${x.v||''}</b><i style="height:${x.v/max*100}%"></i><span>${x.d.toLocaleDateString(undefined,{weekday:'short'})}</span></div>`).join('')+`<div class="goalline" style="bottom:calc(${S.goal/max*100}% * .84 + 16px)"></div>`;
+  let st=0,d=new Date(now);if((T[dk(d)]||0)<S.goal)d.setDate(d.getDate()-1);
+  while((T[dk(d)]||0)>=S.goal){st++;d.setDate(d.getDate()-1)}
+  $('sStreak').textContent=st;
+  $('sAvg').textContent=Math.round(days.reduce((a,x)=>a+x.v,0)/7)+' ml';
+  $('sTotal').textContent=(S.log.reduce((a,e)=>a+e.ml,0)/1000).toFixed(1)+' L';
+  const L=S.log.filter(e=>e.d===tk).reverse();
+  $('log').innerHTML=L.length?L.map(e=>`<li><span>${e.t} &nbsp; <b>${e.ml} ml</b></span><button title="Remove" data-id="${e.id}">✕</button></li>`).join(''):'<li class="empty">Nothing logged yet today.</li>';
+}
+document.querySelectorAll('.add').forEach(b=>b.onclick=()=>add(+b.dataset.ml));
+$('cf').onsubmit=e=>{e.preventDefault();add(+$('cv').value);$('cv').value=''};
+$('goal').onchange=e=>{const v=+e.target.value;if(v>=250){S.goal=v;S.goalSet=true;save()}render()};
+$('log').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id){S.log=S.log.filter(x=>String(x.id)!==id);save();render()}};
+const mins=s=>{const[a,b]=(s||'0:0').split(':');return +a*60+ +b};
+const inR=(n,a,b)=>a<=b?n>=a&&n<b:n>=a||n<b;
+function notify(){
+  $('toast').classList.add('show');
+  try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=660;g.gain.setValueAtTime(.12,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);o.start();o.stop(c.currentTime+.5)}catch(e){}
+  try{if(window.Notification&&Notification.permission==='granted'){const o={body:'Open the tracker to log your drink.',icon:'icon-192.png',requireInteraction:true};navigator.serviceWorker&&navigator.serviceWorker.ready?navigator.serviceWorker.ready.then(r=>r.showNotification('💧 Time to drink water!',o)):new Notification('💧 Time to drink water!',o)}}catch(e){}
+}
+function tick(){
+  const r=S.rem;if(!r.on)return;
+  const d=new Date(),n=d.getHours()*60+d.getMinutes();
+  if(!inR(n,mins(r.start),mins(r.end)))return;
+  if(r.brk&&inR(n,mins(r.bs),mins(r.be))){last=Date.now();return}
+  if(Date.now()-last>=r.every*60000){last=Date.now();notify()}
+}
+setInterval(tick,15000);
+const rf={rOn:['on','checked'],rEvery:['every','value'],rStart:['start','value'],rEnd:['end','value'],rBrk:['brk','checked'],rBs:['bs','value'],rBe:['be','value']};
+for(const id in rf){const[k,p]=rf[id];$(id)[p]=S.rem[k];$(id).onchange=e=>{S.rem[k]=p==='checked'?e.target.checked:id==='rEvery'?+e.target.value:e.target.value;last=Date.now();save()}}
+function permLabel(){try{$('rPerm').textContent={granted:'Browser alerts on',denied:'Alerts blocked in browser settings'}[Notification.permission]||'Enable browser alerts'}catch(e){$('rPerm').textContent='Alerts not supported'}}
+$('rPerm').onclick=()=>{try{Notification.requestPermission().then(permLabel)}catch(e){permLabel()}};
+permLabel();
+$('rTest').onclick=notify;
+[100,250,450].forEach(ml=>$('t'+ml).onclick=()=>{add(ml);$('toast').classList.remove('show')});
+$('tx').onclick=()=>$('toast').classList.remove('show');
+const msg=t=>$('dMsg').textContent=t;
+$('gear').onclick=()=>$('dlg').showModal();
+$('dClose').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+$('bExp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'water-tracker',v:1,...S},null,2)],{type:'application/json'}));a.download='water-tracker-'+dk(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg('Exported '+S.log.length+' drinks.')};
+$('bImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!d||!Array.isArray(d.log))throw 0;
+    const ids=new Set(S.log.map(x=>String(x.id)));let n=0;
+    d.log.forEach(x=>{if(x&&x.d&&x.ml>0&&!ids.has(String(x.id))){S.log.push({id:x.id??Date.now()+Math.random(),d:String(x.d),t:String(x.t||'00:00'),ml:Math.round(x.ml)});n++}});
+    if(d.goal>=250){S.goal=d.goal;S.goalSet=true}
+    if(d.rem&&typeof d.rem==='object')S.rem=Object.assign(S.rem,d.rem);
+    save();render();
+    for(const id in rf){const[k,p]=rf[id];$(id)[p]=S.rem[k]}
+    msg('Imported '+n+' new drinks.');
+  }catch(err){msg('Import failed: not a Water Tracker export file.')}
+};
+try{navigator.serviceWorker.register('sw.js')}catch(e){}
+render();
+</script>
+</body>
+</html>
