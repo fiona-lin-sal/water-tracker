@@ -113,6 +113,10 @@ dialog::backdrop{background:#12324a66}
     <button class="go" id="rPerm" type="button">Enable browser alerts</button> <button class="go" id="rTest" type="button" style="background:#6b8599">Test reminder</button>
     <div class="hint">Reminders work only while this page is open in a tab. The timer restarts each time you log a drink.</div>
 
+  <h2 style="margin-top:22px">Sync</h2>
+  <div id="acct" class="hint" style="margin:0 0 10px">Not signed in. Data is saved on this device only.</div>
+  <button class="go" id="bIn" type="button">Sign in with Google</button>
+  <button class="go" id="bOut" type="button" style="background:#6b8599" hidden>Sign out</button>
   <h2 style="margin-top:22px">Your data</h2>
   <button class="go" id="bExp" type="button">Export data</button>
   <button class="go" id="bImp" type="button" style="background:#6b8599">Import data</button>
@@ -130,9 +134,10 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 S.rem=Object.assign({on:false,every:30,start:'08:00',end:'22:00',brk:true,bs:'12:00',be:'13:00'},S.rem);
 const $=id=>document.getElementById(id);
 let last=Date.now();
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const totals=()=>{const t={};S.log.forEach(e=>t[e.d]=(t[e.d]||0)+e.ml);return t};
-function add(ml){ml=Math.round(ml);if(!(ml>0))return;last=Date.now();const n=new Date();S.log.push({id:Date.now()+Math.random(),d:dk(n),t:n.toTimeString().slice(0,5),ml});save();render()}
+function add(ml){ml=Math.round(ml);if(!(ml>0))return;last=Date.now();const n=new Date(),e={id:newId(),d:dk(n),t:n.toTimeString().slice(0,5),ml};S.log.push(e);save();render();window.cloud&&cloud.add(e)}
 function render(){
   const T=totals(),now=new Date(),tk=dk(now),tod=T[tk]||0;
   $('date').textContent=now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
@@ -152,8 +157,8 @@ function render(){
 }
 document.querySelectorAll('.add').forEach(b=>b.onclick=()=>add(+b.dataset.ml));
 $('cf').onsubmit=e=>{e.preventDefault();add(+$('cv').value);$('cv').value=''};
-$('goal').onchange=e=>{const v=+e.target.value;if(v>=250){S.goal=v;S.goalSet=true;save()}render()};
-$('log').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id){S.log=S.log.filter(x=>String(x.id)!==id);save();render()}};
+$('goal').onchange=e=>{const v=+e.target.value;if(v>=250){S.goal=v;S.goalSet=true;save();window.cloud&&cloud.settings()}render()};
+$('log').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id){S.log=S.log.filter(x=>String(x.id)!==id);save();render();window.cloud&&cloud.del(id)}};
 const mins=s=>{const[a,b]=(s||'0:0').split(':');return +a*60+ +b};
 const inR=(n,a,b)=>a<=b?n>=a&&n<b:n>=a||n<b;
 function notify(){
@@ -170,7 +175,8 @@ function tick(){
 }
 setInterval(tick,15000);
 const rf={rOn:['on','checked'],rEvery:['every','value'],rStart:['start','value'],rEnd:['end','value'],rBrk:['brk','checked'],rBs:['bs','value'],rBe:['be','value']};
-for(const id in rf){const[k,p]=rf[id];$(id)[p]=S.rem[k];$(id).onchange=e=>{S.rem[k]=p==='checked'?e.target.checked:id==='rEvery'?+e.target.value:e.target.value;last=Date.now();save()}}
+for(const id in rf){const[k,p]=rf[id];$(id)[p]=S.rem[k];$(id).onchange=e=>{S.rem[k]=p==='checked'?e.target.checked:id==='rEvery'?+e.target.value:e.target.value;last=Date.now();save();window.cloud&&cloud.settings()}}
+window.App={S:()=>S,msg:t=>$('dMsg').textContent=t,refresh(){save();render();for(const id in rf){const[k,p]=rf[id];$(id)[p]=S.rem[k]}}};
 function permLabel(){try{$('rPerm').textContent={granted:'Browser alerts on',denied:'Alerts blocked in browser settings'}[Notification.permission]||'Enable browser alerts'}catch(e){$('rPerm').textContent='Alerts not supported'}}
 $('rPerm').onclick=()=>{try{Notification.requestPermission().then(permLabel)}catch(e){permLabel()}};
 permLabel();
@@ -189,16 +195,72 @@ $('fImp').onchange=async e=>{
     const d=JSON.parse(await f.text());
     if(!d||!Array.isArray(d.log))throw 0;
     const ids=new Set(S.log.map(x=>String(x.id)));let n=0;
-    d.log.forEach(x=>{if(x&&x.d&&x.ml>0&&!ids.has(String(x.id))){S.log.push({id:x.id??Date.now()+Math.random(),d:String(x.d),t:String(x.t||'00:00'),ml:Math.round(x.ml)});n++}});
+    d.log.forEach(x=>{if(x&&x.d&&x.ml>0&&!ids.has(String(x.id))){S.log.push({id:x.id??newId(),d:String(x.d),t:String(x.t||'00:00'),ml:Math.round(x.ml)});n++}});
     if(d.goal>=250){S.goal=d.goal;S.goalSet=true}
     if(d.rem&&typeof d.rem==='object')S.rem=Object.assign(S.rem,d.rem);
-    save();render();
-    for(const id in rf){const[k,p]=rf[id];$(id)[p]=S.rem[k]}
+    App.refresh();window.cloud&&cloud.pushAll();
     msg('Imported '+n+' new drinks.');
   }catch(err){msg('Import failed: not a Water Tracker export file.')}
 };
 try{navigator.serviceWorker.register('sw.js')}catch(e){}
 render();
+</script>
+<script type="module">
+import{initializeApp}from'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import{initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,doc,setDoc,deleteDoc,onSnapshot,writeBatch}from'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+const app=initializeApp({
+  apiKey:"AIzaSyAUZ0QRqyKUk3Z0UdaWLK7O4_Cx4glg0i4",
+  authDomain:"fiona-sal-water-tracker.firebaseapp.com",
+  projectId:"fiona-sal-water-tracker",
+  storageBucket:"fiona-sal-water-tracker.firebasestorage.app",
+  messagingSenderId:"546220871282",
+  appId:"1:546220871282:web:713e6cff08b3d4b1283ceb"
+});
+const auth=getAuth(app);
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const A=window.App,$=id=>document.getElementById(id);
+const did=id=>String(id).replace(/[^\w-]/g,'_');
+let user=null,unsubs=[],uploaded=false,extra=[];
+const drinks=()=>collection(db,'users',user.uid,'drinks');
+const sdoc=()=>doc(db,'users',user.uid);
+const fail=e=>A.msg(e.code==='permission-denied'?'Cloud sync blocked: this account is not allowed to save data.':'Sync error: '+(e.code||e.message));
+async function push(list){
+  for(let i=0;i<list.length;i+=400){
+    const b=writeBatch(db);
+    list.slice(i,i+400).forEach(e=>b.set(doc(drinks(),did(e.id)),{d:e.d,t:e.t,ml:e.ml}));
+    await b.commit().catch(fail);
+  }
+}
+window.cloud={
+  add(e){user&&setDoc(doc(drinks(),did(e.id)),{d:e.d,t:e.t,ml:e.ml}).catch(fail)},
+  del(id){user&&deleteDoc(doc(drinks(),did(id))).catch(fail)},
+  settings(){if(!user)return;const S=A.S();setDoc(sdoc(),{goal:S.goal,goalSet:!!S.goalSet,rem:S.rem,updatedAt:Date.now()}).catch(fail)},
+  pushAll(){user&&push(A.S().log)}
+};
+function start(){
+  uploaded=false;extra=[];
+  unsubs.push(onSnapshot(drinks(),snap=>{
+    const S=A.S(),cloud=snap.docs.map(x=>({id:x.id,...x.data()})),ids=new Set(cloud.map(x=>x.id));
+    if(!uploaded)extra=S.log.filter(e=>!ids.has(did(e.id)));
+    S.log=cloud.concat(extra);
+    if(!uploaded&&!snap.metadata.fromCache){uploaded=true;push(extra);extra=[]}
+    A.refresh();
+  },fail));
+  unsubs.push(onSnapshot(sdoc(),s=>{
+    const S=A.S();
+    if(s.exists()){const d=s.data();if(d.goal>=250)S.goal=d.goal;S.goalSet=!!d.goalSet;S.rem=Object.assign(S.rem,d.rem||{});A.refresh()}
+    else if(!s.metadata.fromCache)window.cloud.settings();
+  },fail));
+}
+onAuthStateChanged(auth,u=>{
+  unsubs.forEach(f=>f());unsubs=[];user=u;
+  $('acct').textContent=u?'Signed in as '+u.email+'. Your drinks sync across devices.':'Not signed in. Data is saved on this device only.';
+  $('bIn').hidden=!!u;$('bOut').hidden=!u;
+  if(u)start();
+});
+$('bIn').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>A.msg('Sign-in failed: '+e.code));
+$('bOut').onclick=()=>signOut(auth);
 </script>
 </body>
 </html>
