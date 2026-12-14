@@ -49,8 +49,9 @@ li button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16
 .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;font-size:14px;color:var(--mute)}
 .rg label{display:flex;flex-direction:column;gap:4px}.rg input,.rg select{max-width:none;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fff}
 .sw{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin-bottom:12px}.sw input{flex:none;width:18px;height:18px}
-#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;display:flex;gap:12px;align-items:center;transition:.3s;z-index:9;box-shadow:0 6px 24px #0004;max-width:92vw;flex-wrap:wrap}
-#toast.show{transform:translate(-50%,0)}#toast button{border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+#toast{position:fixed;left:12px;right:12px;margin:0 auto;width:max-content;max-width:calc(100vw - 24px);justify-content:center;bottom:max(24px,env(safe-area-inset-bottom));transform:translateY(160%);background:var(--ink);color:#fff;padding:14px 18px;border-radius:14px;display:flex;gap:12px;align-items:center;transition:.3s;z-index:9;box-shadow:0 6px 24px #0004;flex-wrap:wrap}
+#toast.show{transform:none}#toast button{border:0;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+#toast span{flex:1 0 100%;text-align:center}
 #toast .y{background:var(--blue);color:#fff}#toast .n{background:#ffffff26;color:#fff}
 .gear{border:0;background:none;font-size:22px;cursor:pointer;padding:4px 8px;border-radius:10px}.gear:hover{background:#e1edf5}
 dialog{border:0;border-radius:18px;padding:20px;width:min(560px,94vw);box-shadow:0 12px 48px #0005;color:var(--ink)}
