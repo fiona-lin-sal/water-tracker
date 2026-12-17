@@ -34,11 +34,19 @@ input{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:1
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 .stat b{font-size:20px;display:block}.stat span{font-size:12px;color:var(--mute)}
-.bars{display:flex;align-items:flex-end;gap:8px;height:150px;position:relative}
-.bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:var(--mute)}
+.bars{display:flex;gap:8px;height:170px;position:relative}
+.bar{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;font-size:11px;color:var(--mute);cursor:pointer;border-radius:8px}
+.bar:hover{background:#f2f8fc}
+.bar>b,.bar>span{height:16px;line-height:16px;font-weight:400}
+.plot{flex:1;width:100%;display:flex;align-items:flex-end}
 .bar i{display:block;width:100%;background:var(--blue2);border-radius:6px 6px 0 0;min-height:2px}
-.bar.hit i{background:var(--blue)}.bar.today b{color:var(--ink)}
-.goalline{position:absolute;left:0;right:0;border-top:1.5px dashed #e0a030;pointer-events:none}
+.bar.hit i{background:var(--blue)}.bar.today>b{color:var(--ink)}
+.bar.sel>span{color:var(--ink);font-weight:700;text-decoration:underline}
+.goalwrap{position:absolute;left:0;right:0;top:16px;bottom:16px;pointer-events:none}
+.goalline{position:absolute;left:0;right:0;border-top:1.5px dashed #e0a030}
+.note{display:block;color:var(--mute);font-size:12px}
+.viewing{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:0 0 12px}
+.viewing input{flex:none}
 ul{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
 li{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 li button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px}
@@ -70,11 +78,12 @@ dialog::backdrop{background:#12324a66}
 </div>
 <div class="grid">
   <div class="card">
-    <h2>Today</h2>
+    <h2 id="dayTitle">Today</h2>
     <div class="ring">
       <svg width="200" height="200" viewBox="0 0 200 200"><circle cx="100" cy="100" r="85" fill="none" stroke="#e6f1f9" stroke-width="18"/><circle id="arc" cx="100" cy="100" r="85" fill="none" stroke="#2b8fd6" stroke-width="18" stroke-linecap="round" stroke-dasharray="534" stroke-dashoffset="534" style="transition:stroke-dashoffset .5s"/></svg>
       <div class="c"><b id="today">0</b><span id="goalTxt">of 2400 ml</span></div>
     </div>
+    <div class="viewing">Viewing day <input type="date" id="vd"> <button class="go" id="vToday" type="button" hidden>Back to today</button></div>
     <div class="row">Daily goal (ml) <input id="goal" type="number" min="250" step="50"></div>
   </div>
   <div class="card">
@@ -91,11 +100,12 @@ dialog::backdrop{background:#12324a66}
         <b>450 ml</b><small>bottle</small></button>
     </div>
     <form class="custom" id="cf"><input id="cv" type="number" min="1" max="3000" placeholder="Custom ml"><button class="go">Add</button></form>
-    <h2 style="margin-top:18px">Today's log</h2>
+    <div class="custom"><input id="nt" type="text" maxlength="200" placeholder="Note for the next drink (optional)"><input id="tm" type="time" style="flex:none;width:120px" hidden></div>
+    <h2 style="margin-top:18px" id="logTitle">Today's log</h2>
     <ul id="log"></ul>
   </div>
   <div class="card span2">
-    <h2>Last 7 days</h2>
+    <h2>Last 7 days <span style="text-transform:none;letter-spacing:0">(tap a day to view or edit it)</span></h2>
     <div class="bars" id="bars"></div>
   </div>
 </div>
@@ -138,24 +148,31 @@ let last=Date.now();
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const totals=()=>{const t={};S.log.forEach(e=>t[e.d]=(t[e.d]||0)+e.ml);return t};
-function add(ml){ml=Math.round(ml);if(!(ml>0))return;last=Date.now();const n=new Date(),e={id:newId(),d:dk(n),t:n.toTimeString().slice(0,5),ml};S.log.push(e);save();render();window.cloud&&cloud.add(e)}
+let view=dk(new Date());
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function add(ml){ml=Math.round(ml);if(!(ml>0))return;last=Date.now();const n=new Date(),past=view!==dk(n),e={id:newId(),d:view,t:past?($('tm').value||'12:00'):n.toTimeString().slice(0,5),ml},note=$('nt').value.trim();if(note){e.note=note;$('nt').value=''}S.log.push(e);save();render();window.cloud&&cloud.add(e)}
 function render(){
-  const T=totals(),now=new Date(),tk=dk(now),tod=T[tk]||0;
+  const T=totals(),now=new Date(),tk=dk(now),tod=T[view]||0,isToday=view===tk,vdate=new Date(view+'T00:00');
   $('date').textContent=now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
   $('today').textContent=tod+' ml';$('goalTxt').textContent=Math.round(tod/S.goal*100)+'% of '+S.goal+' ml';
   $('arc').style.strokeDashoffset=534*(1-Math.min(1,tod/S.goal));
   $('goal').value=S.goal;
+  const vl=isToday?'Today':vdate.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
+  $('dayTitle').textContent=vl;$('logTitle').textContent=(isToday?'Today':vl)+"'s log";$('vd').value=view;$('vd').max=tk;$('vToday').hidden=isToday;$('tm').hidden=isToday;
   const days=[...Array(7)].map((_,i)=>{const d=new Date(now);d.setDate(d.getDate()-(6-i));return{d,k:dk(d),v:T[dk(d)]||0}});
   const max=Math.max(S.goal,...days.map(x=>x.v))*1.1;
-  $('bars').innerHTML=days.map(x=>`<div class="bar ${x.v>=S.goal?'hit':''} ${x.k===tk?'today':''}"><b>${x.v||''}</b><i style="height:${x.v/max*100}%"></i><span>${x.d.toLocaleDateString(undefined,{weekday:'short'})}</span></div>`).join('')+`<div class="goalline" style="bottom:calc(${S.goal/max*100}% * .84 + 16px)"></div>`;
+  $('bars').innerHTML=days.map(x=>`<div class="bar ${x.v>=S.goal?'hit':''} ${x.k===tk?'today':''} ${x.k===view?'sel':''}" data-k="${x.k}"><b>${x.v||''}</b><div class="plot"><i style="height:${x.v/max*100}%"></i></div><span>${x.d.toLocaleDateString(undefined,{weekday:'short'})}</span></div>`).join('')+`<div class="goalwrap"><div class="goalline" style="bottom:${S.goal/max*100}%"></div></div>`;
   let st=0,d=new Date(now);if((T[dk(d)]||0)<S.goal)d.setDate(d.getDate()-1);
   while((T[dk(d)]||0)>=S.goal){st++;d.setDate(d.getDate()-1)}
   $('sStreak').textContent=st;
   $('sAvg').textContent=Math.round(days.reduce((a,x)=>a+x.v,0)/7)+' ml';
   $('sTotal').textContent=(S.log.reduce((a,e)=>a+e.ml,0)/1000).toFixed(1)+' L';
-  const L=S.log.filter(e=>e.d===tk).reverse();
-  $('log').innerHTML=L.length?L.map(e=>`<li><span>${e.t} &nbsp; <b>${e.ml} ml</b></span><button title="Remove" data-id="${e.id}">✕</button></li>`).join(''):'<li class="empty">Nothing logged yet today.</li>';
+  const L=S.log.filter(e=>e.d===view).sort((a,b)=>String(b.t).localeCompare(a.t));
+  $('log').innerHTML=L.length?L.map(e=>`<li><span>${e.t} &nbsp; <b>${e.ml} ml</b>${e.note?`<span class="note">${esc(e.note)}</span>`:''}</span><button title="Remove" data-id="${e.id}">✕</button></li>`).join(''):'<li class="empty">Nothing logged yet.</li>';
 }
+$('bars').onclick=e=>{const b=e.target.closest('.bar');if(b){view=b.dataset.k;render()}};
+$('vd').onchange=e=>{if(e.target.value&&e.target.value<=dk(new Date())){view=e.target.value;render()}else render()};
+$('vToday').onclick=()=>{view=dk(new Date());render()};
 document.querySelectorAll('.add').forEach(b=>b.onclick=()=>add(+b.dataset.ml));
 $('cf').onsubmit=e=>{e.preventDefault();add(+$('cv').value);$('cv').value=''};
 $('goal').onchange=e=>{const v=+e.target.value;if(v>=250){S.goal=v;S.goalSet=true;save();window.cloud&&cloud.settings()}render()};
@@ -196,7 +213,7 @@ $('fImp').onchange=async e=>{
     const d=JSON.parse(await f.text());
     if(!d||!Array.isArray(d.log))throw 0;
     const ids=new Set(S.log.map(x=>String(x.id)));let n=0;
-    d.log.forEach(x=>{if(x&&x.d&&x.ml>0&&!ids.has(String(x.id))){S.log.push({id:x.id??newId(),d:String(x.d),t:String(x.t||'00:00'),ml:Math.round(x.ml)});n++}});
+    d.log.forEach(x=>{if(x&&x.d&&x.ml>0&&!ids.has(String(x.id))){S.log.push({id:x.id??newId(),d:String(x.d),t:String(x.t||'00:00'),ml:Math.round(x.ml),...(x.note&&{note:String(x.note).slice(0,200)})});n++}});
     if(d.goal>=250){S.goal=d.goal;S.goalSet=true}
     if(d.rem&&typeof d.rem==='object')S.rem=Object.assign(S.rem,d.rem);
     App.refresh();window.cloud&&cloud.pushAll();
@@ -226,15 +243,16 @@ let user=null,unsubs=[],uploaded=false,extra=[];
 const drinks=()=>collection(db,'users',user.uid,'drinks');
 const sdoc=()=>doc(db,'users',user.uid);
 const fail=e=>A.msg(e.code==='permission-denied'?'Cloud sync blocked: this account is not allowed to save data.':'Sync error: '+(e.code||e.message));
+const fields=e=>({d:e.d,t:e.t,ml:e.ml,...(e.note&&{note:e.note})});
 async function push(list){
   for(let i=0;i<list.length;i+=400){
     const b=writeBatch(db);
-    list.slice(i,i+400).forEach(e=>b.set(doc(drinks(),did(e.id)),{d:e.d,t:e.t,ml:e.ml}));
+    list.slice(i,i+400).forEach(e=>b.set(doc(drinks(),did(e.id)),fields(e)));
     await b.commit().catch(fail);
   }
 }
 window.cloud={
-  add(e){user&&setDoc(doc(drinks(),did(e.id)),{d:e.d,t:e.t,ml:e.ml}).catch(fail)},
+  add(e){user&&setDoc(doc(drinks(),did(e.id)),fields(e)).catch(fail)},
   del(id){user&&deleteDoc(doc(drinks(),did(id))).catch(fail)},
   settings(){if(!user)return;const S=A.S();setDoc(sdoc(),{goal:S.goal,goalSet:!!S.goalSet,rem:S.rem,updatedAt:Date.now()}).catch(fail)},
   pushAll(){user&&push(A.S().log)}
